@@ -1,0 +1,132 @@
+/* ChatGPT Prompt Navigator: all classes are prefixed with cpn- to avoid clashes. */
+
+.cpn-root[data-theme="dark"] {
+  --cpn-line: #ffffff;
+  --cpn-line-idle: 0.32;
+  --cpn-tip-bg: #2f2f2f;
+  --cpn-tip-fg: #ececec;
+  --cpn-tip-muted: rgba(255, 255, 255, 0.5);
+  --cpn-tip-border: rgba(255, 255, 255, 0.1);
+  --cpn-tip-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.cpn-root[data-theme="light"] {
+  --cpn-line: #3a3a3a;
+  --cpn-line-idle: 0.28;
+  --cpn-tip-bg: #ffffff;
+  --cpn-tip-fg: #1f1f1f;
+  --cpn-tip-muted: rgba(0, 0, 0, 0.45);
+  --cpn-tip-border: rgba(0, 0, 0, 0.1);
+  --cpn-tip-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* The marker column (also its own scroll container for long chats). */
+.cpn-nav {
+  position: fixed;
+  z-index: 2147483000;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  width: 30px;
+  max-height: 70vh;
+  box-sizing: border-box;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.cpn-nav::-webkit-scrollbar { display: none; }
+
+.cpn-nav[hidden],
+.cpn-tooltip[hidden] { display: none !important; }
+
+/* Each marker is a full-width button: the large invisible hit area. */
+.cpn-marker {
+  all: unset;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 10px;
+  padding-right: 5px;
+  cursor: pointer;
+}
+
+/* The visible short line. */
+.cpn-line {
+  display: block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--cpn-line);
+  opacity: var(--cpn-line-idle);
+  transition: width 120ms ease, opacity 120ms ease;
+  pointer-events: none;
+}
+
+.cpn-marker:hover .cpn-line,
+.cpn-marker:focus-visible .cpn-line {
+  width: 18px;
+  opacity: 0.8;
+}
+
+.cpn-marker.cpn-active .cpn-line {
+  width: 20px;
+  opacity: 1;
+}
+
+.cpn-marker:focus-visible {
+  outline: 1px solid var(--cpn-tip-muted);
+  outline-offset: -1px;
+  border-radius: 3px;
+}
+
+/* Hover preview, shown to the left of the column. */
+.cpn-tooltip {
+  position: fixed;
+  z-index: 2147483001;
+  max-width: 320px;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cpn-tip-border);
+  background: var(--cpn-tip-bg);
+  color: var(--cpn-tip-fg);
+  box-shadow: var(--cpn-tip-shadow);
+  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+
+.cpn-tooltip-index {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  color: var(--cpn-tip-muted);
+}
+
+.cpn-tooltip-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Brief highlight on the message you jumped to. */
+@keyframes cpn-flash {
+  0%   { box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.55); }
+  100% { box-shadow: 0 0 0 2px rgba(128, 128, 128, 0); }
+}
+.cpn-flash { animation: cpn-flash 1.4s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cpn-line { transition: none; }
+  .cpn-flash { animation: none; }
+}
