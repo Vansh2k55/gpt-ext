@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Prompt Navigator",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "A slim right-side column of markers for your own prompts in a ChatGPT conversation. Hover to preview, click to jump. Runs fully locally.",
   "action": {
     "default_title": "Prompt Navigator status",

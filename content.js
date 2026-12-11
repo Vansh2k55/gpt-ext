@@ -139,15 +139,31 @@
         const found = queryUser(scope, selector);
         if (found.length) {
           matchedSelector = selector;
-          return found;
+          // Some matches are only a label (e.g. a hidden "You said:" heading);
+          // use the enclosing turn block that holds just this one message.
+          const out = [];
+          const seenEls = new Set();
+          for (const el of found) {
+            const box = messageBox(el);
+            if (!seenEls.has(box)) { seenEls.add(box); out.push(box); }
+          }
+          return out;
         }
       }
     }
     return [];
   }
 
+  function messageBox(el) {
+    if (!SEL.turnContainer) return el;
+    const box = el.closest(SEL.turnContainer);
+    if (box && box !== el && box.querySelectorAll(matchedSelector).length === 1) return box;
+    return el;
+  }
+
   function isUserMessage(el) {
-    return USER_SELECTORS.some((s) => el.matches(s));
+    return USER_SELECTORS.some((s) => el.matches(s)) ||
+      (!!SEL.turnContainer && el.matches(SEL.turnContainer) && el.querySelectorAll(matchedSelector).length === 1);
   }
 
   function extractText(el) {
@@ -157,7 +173,7 @@
       if (parts.length) break;
     }
     let text = parts.length
-      ? Array.from(parts, (p) => p.textContent).join(' ')
+      ? Array.from(parts, visibleText).join(' ')
       : visibleText(el);
     text = (text || '').replace(/\s+/g, ' ').trim();
     if (SEL.textPrefixPattern) text = text.replace(SEL.textPrefixPattern, '').trim();

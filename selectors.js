@@ -40,13 +40,20 @@ window.CPN_SELECTORS = {
   // Tried in order; falls back to the whole message's text if none match.
   userText: [
     '[data-markdown-text-tone="user-message"]',
+    '[data-user-message-bubble]',
     '[data-user-message-copy]',
     '.whitespace-pre-wrap'
   ],
 
   // Parts of a message that are not your prompt text (hidden screen-reader
   // labels like "You said:", buttons, icons). Ignored when reading the text.
-  nonTextParts: '.sr-only, h1, h2, h3, h4, h5, h6, button, svg, style, script, [aria-hidden="true"]',
+  nonTextParts: '.sr-only, h1, h2, h3, h4, h5, h6, button, svg, style, script, [aria-hidden="true"], ' +
+    '[data-markdown-text-style="assistant-message"], [data-message-author-role="assistant"], [data-message-role="assistant"]',
+
+  // The block that wraps one whole turn. When a match above is only a small
+  // label (signed-in ChatGPT marks a hidden "You said:" heading), the
+  // navigator uses the nearest of these that contains just that one message.
+  turnContainer: '[data-turn-key], [data-virtualized-turn], [data-testid^="conversation-turn-"], article',
 
   // Screen-reader prefixes ChatGPT puts before message text; stripped from previews.
   textPrefixPattern: /^\s*(You said|You)\s*:\s*/i,
