@@ -24,11 +24,18 @@ After you change any file, click the reload icon on the extension's card, then r
 - **Separate markers:** prompts with identical text still get their own markers, because each marker is tied to that message's unique id.
 - **Updates:** the markers update when you send a prompt, switch conversations, or scroll up and older messages load.
 - **Long chats:** in chats with many prompts, the column scrolls on its own.
-- **Safe jumps:** a click jumps only to a message the extension can still find on the page. It never guesses, and it never scrolls the chat by itself to load history.
+- **Safe jumps:** a click jumps only to a message the extension can still find on the page. It never guesses, and it never scrolls the chat by itself to load history. If a prompt isn't loaded right now, the preview box says so instead of doing nothing.
 
-## If the markers stop appearing
+## How clicks work
+ChatGPT has its own page-wide click handling, which could swallow clicks on the markers. Hover previews still worked, but clicking did nothing. To prevent this:
+- **Catching clicks first:** the content script runs at `document_start`, so its click listener is registered before ChatGPT's. It listens on `window` in the capture phase, and clicks on the navigator never reach ChatGPT's code.
+- **Scrolling:** a jump uses `scrollIntoView`, with room left for ChatGPT's header, so it works whichever part of the page actually scrolls.
+- **Holding the position:** for about a second after a jump, the extension re-aligns the message if ChatGPT moves the view. ChatGPT can snap the chat back to the bottom or re-measure messages it loads lazily. If you scroll yourself during that second, it stops and leaves the page alone.
+
+## Troubleshooting
 1. Click the extension's icon in the toolbar (it may be under the puzzle-piece menu).
 2. Check the status window:
    - **"NOT running on this tab":** refresh the tab with Ctrl+Shift+R.
    - **"Running, but found 0 prompts":** ChatGPT has changed its markup. The `pageAttributes` list in the window shows which labels the page uses now. Add the right one to `userMessage` in `selectors.js`.
    - **Previews wrong or missing:** the `promptsWithoutText` section shows where ChatGPT put the text of those messages. Update `userText` in `selectors.js` to match.
+   - **Clicking a marker doesn't jump:** click the marker once, then open the status window. The `lastClick` section shows whether the click registered, whether the message was found, and how far the page moved after the jump (`offsetBefore`, `offsetAfter`, `offsetAt…ms`). `scroller` shows which part of the page the extension is scrolling.
