@@ -36,6 +36,7 @@
   let activeFrame = 0;
   let lockActiveUntil = 0;
   let jumpToken = 0;
+  let lastJump = null;         // what happened on the last marker click (shown in the popup)
   let pointerInNav = false;
   let hoveredMarker = null;
 
@@ -313,6 +314,8 @@
         .map((e, i) => ({ e, i }))
         .filter(({ e }) => PLACEHOLDERS.has(e.text))
         .map(({ e, i }) => ({ prompt: i + 1, connected: e.el.isConnected, structure: describe(e.el, 0) })),
+      scroller: scrollerInfo(scrollContainer),
+      lastClick: lastJump || 'no marker clicked yet on this page',
       pageAttributes: [...attrs].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${v}× ${k}`)
     };
   }
@@ -464,12 +467,41 @@
     else sc.scrollTo({ top, behavior });
   }
 
+  // Distance between the message's top and where we want it (just below the header).
+  function offsetFromTarget(el) {
+    return el.getBoundingClientRect().top - (containerRect().top + CFG.scrollOffsetPx);
+  }
+
+  // Bring the message to the top of whatever actually scrolls it. scrollIntoView
+  // works even if we misjudged the scroll container; if it had no effect, fall back
+  // to scrolling our detected container directly.
+  function alignTo(el) {
+    const before = el.getBoundingClientRect().top;
+    const prev = el.style.scrollMarginTop;
+    el.style.scrollMarginTop = CFG.scrollOffsetPx + 'px';
+    el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+    el.style.scrollMarginTop = prev;
+    if (Math.abs(el.getBoundingClientRect().top - before) < 1 && Math.abs(offsetFromTarget(el)) > 24) {
+      scrollToTop(scrollTargetTop(el), 'instant');
+    }
+  }
+
+  function scrollerInfo(sc) {
+    if (!sc) return 'none';
+    if (isDocumentScroller(sc)) return `document top=${Math.round(window.scrollY)}`;
+    const attrs = [...sc.attributes].map((a) => a.name).filter((n) => n !== 'class' && n !== 'style').join(' ');
+    return `<${sc.tagName.toLowerCase()}${attrs ? ' ' + attrs : ''}> top=${Math.round(sc.scrollTop)} height=${sc.scrollHeight}/${sc.clientHeight}`;
+  }
+
   function jumpTo(key) {
-    const entry = entries.find((e) => e.key === key);
-    if (!entry) return;
+    const index = entries.findIndex((e) => e.key === key);
+    lastJump = { prompt: index + 1, at: new Date().toLocaleTimeString() };
+    const entry = entries[index];
+    if (!entry) { lastJump.result = 'marker no longer in list'; return; }
     const el = locate(entry);
     if (!el) {
       // The message is no longer on the page: don't scroll anywhere, just resync markers.
+      lastJump.result = 'message not found on page, did not scroll';
       hideTooltip();
       refresh();
       return;
@@ -481,19 +513,26 @@
     lockActiveUntil = Date.now() + CFG.jumpLockMs;
     markActive(key, true);
 
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    scrollToTop(scrollTargetTop(el), smooth ? 'smooth' : 'auto');
+    lastJump.scrollerBefore = scrollerInfo(scrollContainer);
+    lastJump.offsetBefore = Math.round(offsetFromTarget(el));
+    alignTo(el);
+    lastJump.offsetAfter = Math.round(offsetFromTarget(el));
+    lastJump.scrollerAfter = scrollerInfo(scrollContainer);
     flash(el);
 
-    // Lazy-rendered content can shift the layout while scrolling; correct once afterwards.
-    setTimeout(() => {
+    // ChatGPT may re-measure lazily rendered turns or pin the view to the bottom
+    // right after we scroll; re-align a few times until the user scrolls themselves.
+    const checks = [80, 250, 500, CFG.jumpLockMs];
+    checks.forEach((ms, n) => setTimeout(() => {
       if (token !== jumpToken || !el.isConnected) return;
-      const r = containerRect();
-      const delta = el.getBoundingClientRect().top - (r.top + CFG.scrollOffsetPx);
-      if (Math.abs(delta) > 40) scrollToTop(scrollTargetTop(el), 'auto');
-      lockActiveUntil = 0;
-      updateActive();
-    }, CFG.jumpLockMs);
+      const off = offsetFromTarget(el);
+      lastJump['offsetAt' + ms + 'ms'] = Math.round(off);
+      if (Math.abs(off) > 24) alignTo(el);
+      if (n === checks.length - 1) {
+        lockActiveUntil = 0;
+        updateActive();
+      }
+    }, ms));
   }
 
   function cancelPendingJump() {
@@ -579,6 +618,13 @@
 
   document.addEventListener('scroll', (e) => {
     if (e.target instanceof Node && root.contains(e.target)) return;
+    // Learn the real scroll container from actual scrolling of the conversation.
+    const t = e.target;
+    const first = entries[0] && entries[0].el;
+    if (t instanceof Element && first && t !== scrollContainer && t.contains(first) && t.scrollHeight > t.clientHeight + 1) {
+      setScrollContainer(t);
+      position();
+    }
     scheduleActiveUpdate();
   }, { capture: true, passive: true });
 
