@@ -493,19 +493,21 @@
     return `<${sc.tagName.toLowerCase()}${attrs ? ' ' + attrs : ''}> top=${Math.round(sc.scrollTop)} height=${sc.scrollHeight}/${sc.clientHeight}`;
   }
 
-  function jumpTo(key) {
+  function jumpTo(key, marker) {
     const index = entries.findIndex((e) => e.key === key);
     lastJump = { prompt: index + 1, at: new Date().toLocaleTimeString() };
     const entry = entries[index];
     if (!entry) { lastJump.result = 'marker no longer in list'; return; }
     const el = locate(entry);
     if (!el) {
-      // The message is no longer on the page: don't scroll anywhere, just resync markers.
+      // The message is no longer on the page: don't scroll anywhere, just resync
+      // markers and say so instead of silently doing nothing.
       lastJump.result = 'message not found on page, did not scroll';
-      hideTooltip();
+      if (marker && marker.isConnected) showNotice(marker, "This message isn't loaded right now. Scroll toward it, then click again.");
       refresh();
       return;
     }
+    lastJump.result = 'jumped';
     entry.el = el;
     setScrollContainer(resolveScrollContainer());
 
@@ -573,6 +575,14 @@
     tooltip.style.top = top + 'px';
   }
 
+  function showNotice(marker, message) {
+    hoveredMarker = marker;
+    tipIndex.textContent = `Prompt ${Number(marker.dataset.index) + 1} of ${entries.length}`;
+    tipText.textContent = message;
+    tooltip.hidden = false;
+    positionTooltip(marker);
+  }
+
   function hideTooltip() {
     hoveredMarker = null;
     tooltip.hidden = true;
@@ -607,13 +617,22 @@
     if (marker) showTooltip(marker);
   });
   nav.addEventListener('focusout', () => { if (!pointerInNav) hideTooltip(); });
-  nav.addEventListener('click', (e) => {
-    const marker = e.target.closest('.cpn-marker');
+  // Clicks are caught on window in the capture phase. This script runs at
+  // document_start, so these listeners are registered before ChatGPT's own
+  // page-wide handlers and they can't swallow clicks meant for the markers.
+  // Events inside the navigator are kept away from ChatGPT entirely.
+  const inNavigator = (e) => e.target instanceof Node && root.contains(e.target);
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+    window.addEventListener(type, (e) => { if (inNavigator(e)) e.stopImmediatePropagation(); }, true);
+  }
+  window.addEventListener('click', (e) => {
+    if (!inNavigator(e)) return;
+    e.stopImmediatePropagation();
+    const marker = e.target instanceof Element && e.target.closest('.cpn-marker');
     if (!marker) return;
     e.preventDefault();
-    e.stopPropagation();
-    jumpTo(marker.dataset.key);
-  });
+    jumpTo(marker.dataset.key, marker);
+  }, true);
   nav.addEventListener('scroll', () => { if (hoveredMarker) positionTooltip(hoveredMarker); }, { passive: true });
 
   document.addEventListener('scroll', (e) => {
